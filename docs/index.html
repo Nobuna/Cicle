@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CiCle 游戏库 · 功能图文说明</title>
+<style>
+  :root {
+    --bg: #0b0e15;
+    --panel: rgba(255,255,255,.045);
+    --panel-hi: rgba(255,255,255,.08);
+    --line: rgba(255,255,255,.09);
+    --text: #eef1f7;
+    --text-2: #b3bacb;
+    --text-3: #7d879c;
+    --accent: #1ee3b0;
+    --accent-ink: #04231d;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: radial-gradient(1100px 600px at 12% -8%, rgba(30,227,176,.10), transparent 60%),
+                radial-gradient(900px 500px at 92% 2%, rgba(59,157,255,.08), transparent 60%), var(--bg);
+    color: var(--text);
+    font: 14px/1.7 "PingFang SC", "Microsoft YaHei UI", "HarmonyOS Sans SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 28px; display: grid; grid-template-columns: 224px minmax(0,1fr); gap: 34px; }
+  header.hero { max-width: 1280px; margin: 0 auto; padding: 46px 28px 26px; }
+  .brand { display: inline-flex; align-items: center; gap: 12px; font-size: 40px; font-weight: 900; letter-spacing: -.02em; color: var(--accent); line-height: 1; }
+  .brand small { font-size: 12px; font-weight: 600; letter-spacing: .16em; color: var(--text-3); border: 1px solid var(--line); padding: 5px 10px; border-radius: 999px; }
+  .hero h1 { margin: 18px 0 8px; font-size: 28px; font-weight: 800; letter-spacing: -.01em; }
+  .hero p { margin: 0; color: var(--text-2); max-width: 780px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  .meta span { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text-2); font-size: 12px; }
+  .meta b { color: var(--accent); font-weight: 700; }
+  nav.toc { position: sticky; top: 22px; align-self: start; margin-top: 12px; padding: 16px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+  .toc-title { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--text-3); padding: 0 8px 10px; }
+  .toc a { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 8px; color: var(--text-2); font-size: 12.5px; transition: background .15s, color .15s; }
+  .toc a:hover { background: var(--panel-hi); color: var(--text); }
+  .toc a i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--accent); font-size: 11px; width: 18px; }
+  main { padding: 12px 0 90px; min-width: 0; }
+  .cat { margin: 30px 0 14px; display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700; color: var(--text); }
+  .cat::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .cat:first-child { margin-top: 4px; }
+  .card { margin-bottom: 22px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+  .card-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .num { color: var(--accent); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .card h3 { margin: 0; font-size: 18px; font-weight: 750; }
+  .path { margin-left: auto; padding: 3px 10px; border: 1px solid rgba(30,227,176,.28); border-radius: 999px; background: rgba(30,227,176,.08); color: var(--accent); font-size: 11px; white-space: nowrap; }
+  .card p { margin: 6px 0 12px; color: var(--text-2); }
+  .card ul { margin: 0 0 14px; padding-left: 18px; color: var(--text-2); }
+  .card li { margin: 3px 0; }
+  .card li b { color: var(--text); font-weight: 650; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; border-radius: 11px; border: 1px solid var(--line); cursor: zoom-in; transition: transform .18s, box-shadow .18s; }
+  figure img:hover { transform: translateY(-2px); box-shadow: 0 14px 34px -14px rgba(0,0,0,.75); }
+  figcaption { margin-top: 8px; font-size: 11.5px; color: var(--text-3); }
+  figure.narrow img { max-width: 340px; margin: 0 auto; }
+  figure.narrow figcaption { text-align: center; }
+  .note { padding: 14px 18px; border: 1px solid rgba(30,227,176,.25); border-radius: var(--radius); background: rgba(30,227,176,.06); color: var(--text-2); font-size: 13px; }
+  .note b { color: var(--accent); }
+  footer { max-width: 1280px; margin: 0 auto; padding: 0 28px 50px; color: var(--text-3); font-size: 12px; border-top: 1px solid var(--line); }
+  .lightbox { position: fixed; inset: 0; z-index: 99; display: none; place-items: center; padding: 26px; background: rgba(4,7,12,.86); backdrop-filter: blur(10px); cursor: zoom-out; }
+  .lightbox.open { display: grid; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.7); }
+  @media (max-width: 880px) {
+    .wrap { grid-template-columns: 1fr; padding: 0 16px; }
+    nav.toc { position: static; display: grid; grid-template-columns: repeat(2,1fr); gap: 2px; }
+    .toc-title { grid-column: 1 / -1; }
+    header.hero, footer { padding-left: 16px; padding-right: 16px; }
+    .path { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="brand">CiCle <small>RELEASE GUIDE</small></div>
+  <h1>功能图文说明</h1>
+  <p>面向 Windows 的本地游戏库软件。以下全部图片均为最终成品程序实机拍摄，按功能逐项展示操作入口与效果，可直接用于发布页、帮助文档或社群介绍。</p>
+  <div class="meta">
+    <span><b>17</b> 张实机截图</span>
+    <span><b>17</b> 项功能说明</span>
+    <span><b>239</b> 项自动化测试通过</span>
+    <span>深色 / 浅色 / 自定义主题色</span>
+    <span>本地存储 · 双层加密</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc" aria-label="目录">
+    <div class="toc-title">功能目录</div>
+    <a href="#f01"><i>01</i>主界面总览</a>
+    <a href="#f02"><i>02</i>详情卡与设置菜单</a>
+    <a href="#f03"><i>03</i>主题色与设置分组</a>
+    <a href="#f04"><i>04</i>预设主题色</a>
+    <a href="#f05"><i>05</i>自定义颜色</a>
+    <a href="#f06"><i>06</i>浅色模式</a>
+    <a href="#f07"><i>07</i>自定义背景与模糊</a>
+    <a href="#f08"><i>08</i>动态背景</a>
+    <a href="#f09"><i>09</i>封面裁剪与背景预览</a>
+    <a href="#f10"><i>10</i>分组显示与折叠</a>
+    <a href="#f11"><i>11</i>游玩统计</a>
+    <a href="#f12"><i>12</i>逐条备注与保密</a>
+    <a href="#f13"><i>13</i>全局保密密码</a>
+    <a href="#f14"><i>14</i>状态与快速筛选</a>
+    <a href="#f15"><i>15</i>添加游戏</a>
+    <a href="#f16"><i>16</i>游戏库维护</a>
+    <a href="#f17"><i>17</i>检查更新</a>
+  </nav>
+
+  <main>
+    <div class="cat">一、界面与主题</div>
+
+    <section class="card" id="f01">
+      <div class="card-head"><span class="num">01</span><h3>主界面总览</h3><span class="path">启动即见</span></div>
+      <p>16:25 竖版封面墙 + 底部通体扁平毛玻璃名称条；顶栏只保留品牌、搜索、外观切换、头像与自绘窗口按钮，无侧栏、无冗余入口。</p>
+      <ul>
+        <li><b>卡片操作</b>：单击打开详情，双击直接启动 / 停止游戏；运行中右下角常显红色方块停止按钮，启动按钮在选中卡片时显示。</li>
+        <li><b>顶栏</b>：搜索即时过滤；「添加游戏」新增条目；「统计」进入游玩统计页；「按分组显示」切换分区视图。</li>
+      </ul>
+      <figure><img src="images/01-主界面.png" alt="CiCle 主界面总览"><figcaption>默认青绿主题 · 深色模式 · 38 款演示游戏</figcaption></figure>
+    </section>
+
+    <section class="card" id="f02">
+      <div class="card-head"><span class="num">02</span><h3>详情卡与 ··· 设置菜单</h3><span class="path">选中卡片 → ···</span></div>
+      <p>点击卡片弹出贴合卡片边缘的浅色毛玻璃详情卡，展示封面、游玩时长、今日游玩、状态与星标；「···」菜单集中承载该游戏的全部设置。</p>
+      <ul>
+        <li><b>菜单项</b>：更换封面 / 自动补齐封面 / 恢复默认封面 / 从 IGDB 补全资料 / 游戏路径设置 / 绑定游戏助手 / 备注 / 移出游戏库。</li>
+        <li><b>自适应</b>：菜单随内容展开，弹窗高度自适应，不出现内部下拉滚动条。</li>
+      </ul>
+      <figure><img src="images/02-详情卡与设置菜单.png" alt="详情卡与设置菜单"><figcaption>详情卡「···」菜单展开状态</figcaption></figure>
+    </section>
+
+    <section class="card" id="f03">
+      <div class="card-head"><span class="num">03</span><h3>主题色与设置分组</h3><span class="path">右上角头像 → 设置</span></div>
+      <p>设置菜单按「外观主题 / 账户与通用 / 游戏库维护」三组归类，主题色位于首位。支持 6 种常用色与自定义取色，切换后 Logo、胶囊按钮、开关、进度条、选中态与备注高亮同步变化。</p>
+      <ul>
+        <li><b>自动对比度</b>：深色模式下过暗颜色自动提亮，浅色模式下过亮颜色自动压暗，保证 Logo 与按钮文字始终清晰。</li>
+        <li><b>展开互斥</b>：色卡与保密密码框互斥展开，深浅色两种模式下设置菜单均无滚动条、不超出窗口。</li>
+      </ul>
+      <figure><img src="images/03-主题色与设置分组.png" alt="主题色色卡与设置分组"><figcaption>外观主题组的 6 色色卡 + 自定义取色按钮，以及三组分组标题</figcaption></figure>
+    </section>
+
+    <section class="card" id="f04">
+      <div class="card-head"><span class="num">04</span><h3>预设主题色：蔚蓝</h3><span class="path">设置 → 主题色 → 蔚蓝</span></div>
+      <p>常用色提供青绿（默认）、蔚蓝、靛紫、玫红、琥珀、珊瑚红。选择即生效并自动记住，重启后仍保留。</p>
+      <figure><img src="images/04-蔚蓝主题.png" alt="蔚蓝主题效果"><figcaption>切到蔚蓝后：顶栏 CiCle 品牌、添加游戏按钮、筛选胶囊与高亮色同步切换</figcaption></figure>
+    </section>
+
+    <section class="card" id="f05">
+      <div class="card-head"><span class="num">05</span><h3>自定义颜色 + 浅色模式</h3><span class="path">色卡「+」→ 系统取色器</span></div>
+      <p>点击色卡末尾的「+」打开取色器，可任选任意颜色，拖动时实时预览。浅色模式下自动压暗以保证白底可读性，图中为自定义亮绿在白色磨砂亚克力下的实际效果。</p>
+      <figure><img src="images/05-浅色模式与自定义色.png" alt="自定义颜色与浅色模式"><figcaption>自定义 #9EFF5C，浅色模式自动压暗为柔和深绿</figcaption></figure>
+    </section>
+
+    <section class="card" id="f06">
+      <div class="card-head"><span class="num">06</span><h3>浅色模式</h3><span class="path">顶栏太阳 / 月亮按钮</span></div>
+      <p>一键切换白色磨砂亚克力质感，分组条、卡片、详情与弹窗整套同步；右上角自绘窗口按钮与顶栏同材质，没有原生按钮区色块割裂。</p>
+      <figure><img src="images/06-浅色模式主界面.png" alt="浅色模式主界面"><figcaption>浅色模式 · 默认青绿主题</figcaption></figure>
+    </section>
+
+    <div class="cat">二、背景与封面</div>
+
+    <section class="card" id="f07">
+      <div class="card-head"><span class="num">07</span><h3>自定义背景与模糊调节</h3><span class="path">设置 → 自定义背景 / 背景模糊</span></div>
+      <p>选择本地图片作为软件背景，图片自动压缩后落盘；「背景模糊」滑块可实时在 0–40 px 之间调节，深浅色模式下均叠加可读性遮罩。</p>
+      <figure><img src="images/07-自定义背景与模糊.png" alt="自定义背景与模糊调节"><figcaption>自定义背景已启用，可见背景模糊滑块与「默认」恢复按钮</figcaption></figure>
+    </section>
+
+    <section class="card" id="f08">
+      <div class="card-head"><span class="num">08</span><h3>动态背景跟随封面</h3><span class="path">设置 → 动态背景</span></div>
+      <p>开启后，选中游戏时软件背景跟随该游戏封面。「背景切换时长」提供轻快 0.4 秒 / 柔和 1.0 秒（默认）/ 舒缓 1.8 秒三档，切换时交叉淡入淡出，不会生硬跳变。</p>
+      <figure><img src="images/08-动态背景.png" alt="动态背景跟随选中游戏封面"><figcaption>选中《星航行者》后背景柔和过渡为其封面</figcaption></figure>
+    </section>
+
+    <section class="card" id="f09">
+      <div class="card-head"><span class="num">09</span><h3>封面裁剪与动态背景同步预览</h3><span class="path">详情 ··· → 更换封面</span></div>
+      <p>软件横向、封面竖向，因此自定义封面时左侧裁切 16:25 竖版，右侧实时预览 16:10 横版动态背景效果，可同步调背景模糊并勾选「同时用作此游戏的动态背景」，一次选图两处到位。</p>
+      <ul>
+        <li>支持拖动定位、缩放与重置；确认后按 16:25 居中裁切，不弹第二次确认。</li>
+      </ul>
+      <figure><img src="images/09-封面裁剪与背景预览.png" alt="封面裁剪与动态背景预览"><figcaption>左：16:25 竖版封面裁剪 · 右：16:10 动态背景预览与模糊调节</figcaption></figure>
+    </section>
+
+    <div class="cat">三、游戏库管理</div>
+
+    <section class="card" id="f10">
+      <div class="card-head"><span class="num">10</span><h3>分组显示与折叠</h3><span class="path">顶栏「按分组显示」</span></div>
+      <p>同一游戏可同时属于多个分组，并在每个所属分组里都显示；分组可折叠、可拖动排序，右键分组可重命名或删除（弹窗确认）。分组条固定在列表上方，不随游戏列表滚动。</p>
+      <figure><img src="images/10-分组显示与折叠.png" alt="按分组显示"><figcaption>「常玩」「待通关」分区展示，分区标题可点击折叠</figcaption></figure>
+    </section>
+
+    <section class="card" id="f14">
+      <div class="card-head"><span class="num">14</span><h3>状态与快速筛选</h3><span class="path">顶栏「筛选」</span></div>
+      <p>可为每个游戏标记「想玩 / 在玩 / 已通关 / 搁置」与星标，卡片左上角显示角标；筛选菜单支持按状态胶囊、星标、最近 7 天游玩及路径失效筛选。</p>
+      <figure><img src="images/14-状态与筛选.png" alt="状态胶囊与快速筛选"><figcaption>筛选菜单状态胶囊 + 卡片左上角状态 / 星标角标</figcaption></figure>
+    </section>
+
+    <section class="card" id="f15">
+      <div class="card-head"><span class="num">15</span><h3>添加游戏</h3><span class="path">顶栏「+ 添加游戏」</span></div>
+      <p>填写名称、英文名、可选封面与游戏路径即可入库；支持单独勾选「以管理员身份运行」（全局管理员开启时自动锁定勾选并提示），也可添加自定义封面与自定义排序。</p>
+      <figure><img src="images/15-添加游戏.png" alt="添加游戏弹窗"><figcaption>添加游戏表单，含封面与管理员权限选项</figcaption></figure>
+    </section>
+
+    <div class="cat">四、游玩统计与隐私安全</div>
+
+    <section class="card" id="f11">
+      <div class="card-head"><span class="num">11</span><h3>游玩统计</h3><span class="path">顶栏「统计」</span></div>
+      <p>只统计由 CiCle 启动的游戏时长，按自然日切分并持久化。提供今日 / 本周 / 本月累计、连续游玩天数、按游戏时长 Top 8 排行与近 7 天柱状图；托盘右键还可直接启动最近游玩的游戏。</p>
+      <figure><img src="images/11-游玩统计.png" alt="游玩统计视图"><figcaption>统计页：KPI 卡片 + 时长排行 + 近 7 天趋势</figcaption></figure>
+    </section>
+
+    <section class="card" id="f12">
+      <div class="card-head"><span class="num">12</span><h3>逐条备注与保密备注</h3><span class="path">详情 ··· → 备注</span></div>
+      <p>备注改为逐条增删，适合记录通关进度、CDKEY、攻略链接等。勾选「保密保存」的条目仅存 AES-256-GCM 密文，未解锁时显示圆点遮罩与保密角标；删除走统一确认弹窗。</p>
+      <figure><img src="images/12-备注与保密备注.png" alt="逐条备注与保密条目"><figcaption>明文备注 + 已解锁的保密 CDKEY 条目</figcaption></figure>
+    </section>
+
+    <section class="card" id="f13">
+      <div class="card-head"><span class="num">13</span><h3>全局保密密码（双层加密）</h3><span class="path">右上角头像 → 保密密码</span></div>
+      <p>所有游戏共用一个保密密码，在右上角全局设置中统一设置、解锁、锁定或重置。密码经 PBKDF2-SHA256（20 万次）派生后包装随机数据密钥，数据密钥另由 Windows DPAPI 绑定当前 Windows 账户；必须同时具备「密码」和「本机当前账户」才能解密，文件拷到别的电脑或账户无法打开。</p>
+      <ul>
+        <li><b>密码不落盘</b>，密钥只在内存，10 分钟无操作自动锁定；忘记密码可二次确认重置并清空保密条目。</li>
+      </ul>
+      <figure><img src="images/13-全局保密密码.png" alt="全局保密密码设置"><figcaption>账户与通用组中的保密密码：全局统一解锁 / 锁定 / 重置，可查看重置影响条目数</figcaption></figure>
+    </section>
+
+    <div class="cat">五、维护与数据</div>
+
+    <section class="card" id="f16">
+      <div class="card-head"><span class="num">16</span><h3>游戏库维护：体检 / 补齐 / 导出导入</h3><span class="path">设置 → 游戏库维护</span></div>
+      <p>「路径体检」批量检查已设游戏路径（含 .lnk 快捷方式解析），失效卡片显示红框与角标并可一键筛选；「封面自动补齐」扫描游戏目录中的现成封面图，按 16:25 自动裁切且不覆盖已有封面；游戏库可整体导出 / 导入 JSON 备份。</p>
+      <figure class="narrow"><img src="images/16-游戏库维护.png" alt="游戏库维护分组"><figcaption>设置菜单局部：路径体检、封面自动补齐、导出 / 导入游戏库</figcaption></figure>
+    </section>
+
+    <section class="card" id="f17">
+      <div class="card-head"><span class="num">17</span><h3>检查更新</h3><span class="path">设置标题栏 → 检查更新</span></div>
+      <p>启动时静默检查 GitHub Releases，发现新版本时弹窗提示版本与更新说明；设置面板右上角可随时手动检查。只提示并跳转到下载页，不会自动下载或安装，网络异常时不打扰启动。</p>
+      <figure><img src="images/17-检查更新.png" alt="发现新版本弹窗"><figcaption>发现新版本：当前 / 最新版本对比、更新说明与「前往下载」</figcaption></figure>
+    </section>
+
+    <div class="note"><b>发布说明：</b>以上截图均由 <code>Cicle.exe</code> 成品包在隔离的临时用户配置下实机拍摄，仅含内置原创封面与演示数据，无个人文件路径或账号信息。界面默认无滚动条、容器自适应；所有设置与游戏数据保存在本机 <code>%APPDATA%\Cicle</code>，不上传。</div>
+  </main>
+</div>
+
+<footer>CiCle · Windows 桌面游戏库 · 功能图文说明（发布素材包）</footer>
+<div class="lightbox" id="lightbox"><img id="lightboxImg" alt="放大预览"></div>
+<script>
+  const lb = document.getElementById('lightbox'), lbImg = document.getElementById('lightboxImg');
+  document.querySelectorAll('figure img').forEach(img => img.addEventListener('click', () => {
+    lbImg.src = img.src; lbImg.alt = img.alt; lb.classList.add('open');
+  }));
+  lb.addEventListener('click', () => lb.classList.remove('open'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+</script>
+</body>
+</html>

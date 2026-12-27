@@ -1,0 +1,48 @@
+/* data.js — 原创演示数据（净室复刻：不含原产品品牌词、真实游戏名与版权美术） */
+const PLATFORMS = {
+  all: { label: '全部', full: '全部游戏' },
+  pc: { label: 'PC', full: 'PC 游戏' },
+  emu: { label: '模拟器', full: '模拟器游戏' },
+  local: { label: '本地', full: '本地游戏' }
+};
+
+const GAMES = [
+  { id: 1,  title: '极昼竞速',   en: 'DAYLIGHT RUSH',   platform: 'pc',    minutes: 47400, daysAgo: 1,  installed: true,  art: 'speed',    pal: ['#2a0a04', '#a8230c', '#ff6a1a', '#ffd166', '#fff3e0'] },
+  { id: 2,  title: '雾港来信',   en: 'MIST HARBOR',     platform: 'pc',    minutes: 35940, daysAgo: 2,  installed: true,  art: 'fog',      pal: ['#0c1e24', '#1f4650', '#7fb4b0', '#f2d7a0', '#0a1418'] },
+  { id: 3,  title: '星渊行者',   en: 'ASTRA DRIFT',     platform: 'pc',    minutes: 32880, daysAgo: 0,  installed: true,  art: 'space',    pal: ['#080b22', '#231a5c', '#6b4dff', '#ffd166', '#ff8a5b'] },
+  { id: 4,  title: '苍蓝纪事',   en: 'AZURE CHRONICLE', platform: 'pc',    minutes: 27240, daysAgo: 3,  installed: true,  art: 'sky',      pal: ['#0a4a94', '#1b8fe0', '#8fd8ff', '#ffffff', '#ffd97a'] },
+  { id: 5,  title: '机械心跳',   en: 'IRON PULSE',      platform: 'pc',    minutes: 26280, daysAgo: 6,  installed: true,  art: 'mecha',    pal: ['#0b1016', '#1c2633', '#3a4a5e', '#ffd23f', '#e8eef5'] },
+  { id: 6,  title: '赤潮回声',   en: 'CRIMSON TIDE',    platform: 'pc',    minutes: 19260, daysAgo: 4,  installed: true,  art: 'wave',     pal: ['#1a0608', '#5e0f14', '#c9282d', '#ff7a45', '#ffd9c2'] },
+  { id: 7,  title: '银翼残响',   en: 'SILVER ECHO',     platform: 'pc',    minutes: 14040, daysAgo: 9,  installed: true,  art: 'blade',    pal: ['#0a1124', '#1b2d55', '#5b7cc9', '#cfd9ee', '#ffffff'] },
+  { id: 8,  title: '琥珀纪元',   en: 'AMBER ERA',       platform: 'pc',    minutes: 10020, daysAgo: 12, installed: true,  art: 'amber',    pal: ['#1d0f06', '#5a2d0d', '#c97a1a', '#ffc24d', '#fff0c2'] },
+  { id: 9,  title: '墨色黎明',   en: 'INK DAWN',        platform: 'pc',    minutes: 5340,  daysAgo: 5,  installed: true,  art: 'ink',      pal: ['#efe9dc', '#d8d0bf', '#1b1b1e', '#c8392b', '#3b3a3c'] },
+  { id: 10, title: '霓虹深潜',   en: 'NEON DIVE',       platform: 'pc',    minutes: 4782,  daysAgo: 8,  installed: true,  art: 'neon',     pal: ['#07030f', '#1a0b3a', '#00e5ff', '#ff2ea6', '#7a3cff'] },
+  { id: 11, title: '风起云川',   en: 'WIND OVER PEAKS', platform: 'pc',    minutes: 4758,  daysAgo: 15, installed: true,  art: 'peaks',    pal: ['#052a2b', '#0f5c58', '#3fb8a0', '#f4e7c3', '#ffd27a'] },
+  { id: 12, title: '孤岛电台',   en: 'ISLAND RADIO',    platform: 'pc',    minutes: 3300,  daysAgo: 1,  installed: true,  art: 'radio',    pal: ['#0e1a33', '#2b4a7a', '#f08a4b', '#ffd9a0', '#0a1220'] },
+  { id: 13, title: '白昼梦游',   en: 'DAYDREAM',        platform: 'pc',    minutes: 1440,  daysAgo: 20, installed: true,  art: 'dream',    pal: ['#2b1e44', '#7b5ea7', '#f3a6c8', '#ffe0ef', '#bfe3ff'] },
+  { id: 14, title: '霜降之时',   en: 'FIRST FROST',     platform: 'pc',    minutes: 996,   daysAgo: 30, installed: false, art: 'frost',    pal: ['#0b2236', '#1f4f73', '#7fc4e8', '#e9f7ff', '#c7a6ff'] },
+  { id: 15, title: '夏夜列车',   en: 'NIGHT TRAIN',     platform: 'pc',    minutes: 408,   daysAgo: 40, installed: false, art: 'train',    pal: ['#060b22', '#15255c', '#3f5fc4', '#ffd48a', '#ffffff'] },
+  { id: 16, title: '地心回声',   en: 'CORE ECHO',       platform: 'pc',    minutes: 372,   daysAgo: 55, installed: true,  art: 'core',     pal: ['#120806', '#3b1a10', '#a33b12', '#ff8c2e', '#ffe1a6'] },
+  { id: 17, title: '拾光旅人',   en: 'LIGHT KEEPER',    platform: 'pc',    minutes: 120,   daysAgo: 70, installed: false, art: 'light',    pal: ['#071a1c', '#124a46', '#f2b544', '#ffe9a8', '#37c2a5'] },
+  { id: 18, title: '纸上王国',   en: 'PAPER KINGDOM',   platform: 'pc',    minutes: 96,    daysAgo: 90, installed: false, art: 'paper',    pal: ['#f3ead8', '#e3d4b8', '#d6483b', '#2f7f86', '#2a2320'] },
+  { id: 19, title: '灰烬信标',   en: 'ASH BEACON',      platform: 'pc',    minutes: 4320,  daysAgo: 11, installed: true,  art: 'ash',      pal: ['#101114', '#2a2d35', '#f07f2e', '#ffd27a', '#6b7280'] },
+  { id: 20, title: '云上牧场',   en: 'CLOUD RANCH',     platform: 'pc',    minutes: 2880,  daysAgo: 18, installed: true,  art: 'cloud',    pal: ['#2f6fc4', '#7db8ef', '#ffffff', '#ffe3a1', '#5fb48a'] },
+  { id: 21, title: '深海邮差',   en: 'DEEP POST',       platform: 'pc',    minutes: 2100,  daysAgo: 25, installed: true,  art: 'deep',     pal: ['#031226', '#0a2f52', '#1f7a8c', '#9fe0e6', '#e8f7f8'] },
+  { id: 22, title: '午夜修理工', en: 'MIDNIGHT FIXER',  platform: 'pc',    minutes: 780,   daysAgo: 33, installed: true,  art: 'garage',   pal: ['#160b2e', '#3b1d68', '#ffb347', '#ffe3a1', '#7c4dff'] },
+  { id: 23, title: '幻境物语',   en: 'FANTASIA TALE',   platform: 'emu',   minutes: 4500,  daysAgo: 7,  installed: true,  art: 'fantasy',  pal: ['#1a0f3d', '#4a2a8a', '#b06bff', '#ff9ad5', '#fff1c9'] },
+  { id: 24, title: '机神纪元',   en: 'GODFRAME',        platform: 'emu',   minutes: 3840,  daysAgo: 14, installed: true,  art: 'godframe', pal: ['#120507', '#5a0d14', '#d92b34', '#ffd166', '#f5e6d3'] },
+  { id: 25, title: '星屑牧场',   en: 'STARDUST FARM',   platform: 'emu',   minutes: 2160,  daysAgo: 19, installed: true,  art: 'pastel',   pal: ['#0f3b3a', '#2f8f7a', '#ffd6a5', '#fff2d9', '#ff9e7a'] },
+  { id: 26, title: '龙脉编年',   en: 'DRAGON VEIN',     platform: 'emu',   minutes: 1680,  daysAgo: 22, installed: true,  art: 'dragon',   pal: ['#04231c', '#0d5c44', '#2ec486', '#ffcf5c', '#eafff5'] },
+  { id: 27, title: '像素勇者传', en: 'PIXEL HERO',      platform: 'emu',   minutes: 720,   daysAgo: 45, installed: false, art: 'pixel',    pal: ['#1b1035', '#5b2a86', '#ff8c42', '#2ec4b6', '#ffe66d'] },
+  { id: 28, title: '潮汐物语',   en: 'TIDE STORY',      platform: 'emu',   minutes: 540,   daysAgo: 27, installed: true,  art: 'tide',     pal: ['#062a33', '#0f5e6b', '#39c6c0', '#ffe2b8', '#f7a072'] },
+  { id: 29, title: '月下棋士',   en: 'MOON CHESS',      platform: 'emu',   minutes: 300,   daysAgo: 60, installed: false, art: 'moon',     pal: ['#0a1230', '#1d2c66', '#7f9cf5', '#e8eeff', '#ffd6e0'] },
+  { id: 30, title: '森林合唱',   en: 'FOREST CHOIR',    platform: 'emu',   minutes: 186,   daysAgo: 80, installed: false, art: 'forest',   pal: ['#05170f', '#0e3b26', '#2f8f4e', '#b6e36b', '#f7ffd9'] },
+  { id: 31, title: '铁轨小镇',   en: 'RAIL TOWN',       platform: 'emu',   minutes: 84,    daysAgo: 95, installed: false, art: 'town',     pal: ['#2a1810', '#7a3e1d', '#f2a65a', '#ffe6b8', '#4b2a1a'] },
+  { id: 32, title: '旧日回廊',   en: 'OLD CORRIDOR',    platform: 'local', minutes: 2700,  daysAgo: 13, installed: true,  art: 'corridor', pal: ['#161a10', '#3a3d24', '#a3a36a', '#ffe9b0', '#0b0c08'] },
+  { id: 33, title: '雨夜书店',   en: 'RAINY BOOKSHOP',  platform: 'local', minutes: 1500,  daysAgo: 21, installed: true,  art: 'rain',     pal: ['#0b1622', '#1f3145', '#f2a541', '#ffe0a3', '#0a1018'] },
+  { id: 34, title: '北境哨站',   en: 'NORTH OUTPOST',   platform: 'local', minutes: 1140,  daysAgo: 28, installed: true,  art: 'snow',     pal: ['#0c1b2a', '#23425e', '#7fb3d5', '#f2f8ff', '#7ef0c0'] },
+  { id: 35, title: '微光花园',   en: 'GLIMMER GARDEN',  platform: 'local', minutes: 900,   daysAgo: 35, installed: true,  art: 'garden',   pal: ['#1a0f24', '#4a2440', '#ff8fa3', '#e8ffb0', '#fff0c9'] },
+  { id: 36, title: '钟楼谜影',   en: 'CLOCKTOWER',      platform: 'local', minutes: 480,   daysAgo: 50, installed: false, art: 'clock',    pal: ['#0e1422', '#2a3550', '#c9a24b', '#ffe6a8', '#f2f4f8'] },
+  { id: 37, title: '沙海商路',   en: 'DUNE ROUTE',      platform: 'local', minutes: 264,   daysAgo: 65, installed: true,  art: 'dune',     pal: ['#0f1030', '#3b2a6e', '#e8945a', '#ffd9a0', '#2a1a3a'] },
+  { id: 38, title: '星火厨房',   en: 'SPARK KITCHEN',   platform: 'local', minutes: 42,    daysAgo: 4,  installed: false, art: 'kitchen',  pal: ['#2a0c0e', '#7a1e1c', '#ffb03a', '#ffe9c4', '#e63946'] }
+];

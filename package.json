@@ -1,0 +1,19 @@
+{
+  "name": "cicle",
+  "productName": "Cicle",
+  "version": "1.0.0",
+  "description": "Cicle 游戏库 — 桌面版",
+  "main": "main.js",
+  "author": "Cicle",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/make-icon.js",
+    "pack": "node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}
