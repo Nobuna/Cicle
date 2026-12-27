@@ -1,0 +1,19 @@
+# 依赖与构建产物（不进 Git，Release 单独上传）
+node_modules/
+dist/
+releases/
+*.log
+
+# 本地临时与测试目录
+.tmp/
+.shots/
+.shoot/
+.shooting/
+.shoots/
+.workbuddy/
+*.lnk
+
+# 用户个人配置与系统缩略图
+cicle-settings.json
+.DS_Store
+Thumbs.db
