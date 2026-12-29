@@ -31,6 +31,7 @@
   const BG_BLUR_KEY = 'gamedock:bg-blur:v1';
   const BG_IMAGES_KEY = 'gamedock:bg-images:v1';
   const BG_FADE_KEY = 'gamedock:bg-fade:v1';
+  const SCAN_DIR_KEY = 'gamedock:scan-dir:v1';
   const DEFAULT_BG_BLUR = 12;
   const DEFAULT_BG_FADE = 1000;
   const DYNAMIC_BG_KEY = 'gamedock:dynamic-bg:v1';
@@ -809,6 +810,7 @@
     bgBlur: loadBgBlur(),
     bgFade: loadBgFade(),
     bgImages: loadBgImages(),
+    scanDir: (() => { try { return localStorage.getItem(SCAN_DIR_KEY) || ''; } catch (e) { return ''; } })(),
     dynamicBg: (() => { try { return localStorage.getItem(DYNAMIC_BG_KEY) === '1'; } catch (e) { return false; } })(),
     status: loadStatus(),
     favs: loadFavs(),
@@ -2002,7 +2004,7 @@
     const list = Array.isArray(g.assistants) ? g.assistants : [];
     if (!list.length) return '';
     return '<div class="dp-assistants" aria-label="游戏助手">' + list.map(a =>
-      '<button type="button" class="dp-assist" data-assist="' + esc(a.id) + '" title="打开助手：' + esc(a.name) + '" aria-label="打开助手 ' + esc(a.name) + '">' +
+      '<button type="button" class="dp-assist" data-assist="' + esc(a.id) + '" title="打开助手：' + esc(a.name) + (a.track ? '（启动即计时）' : '') + '" aria-label="打开助手 ' + esc(a.name) + '">' +
         '<span class="dp-assist-ic">' + assistIconHTML(a) + '</span>' +
       '</button>'
     ).join('') + '</div>';
@@ -2012,6 +2014,23 @@
     const a = list.find(x => x.id === aid);
     if (!a) return;
     const target = (a.target || '').trim();
+    // 助手启动器模式：助手纳入游戏进程树监控，开始计时并联动红色停止按钮
+    if (DESKTOP && a.track === true && window.cicle.launchAssistant) {
+      if (!target) { showToast('助手「' + a.name + '」未设置路径，无法计时'); return; }
+      const runAsAdmin = state.adminAll === true || a.admin === true;
+      window.cicle.launchAssistant({
+        id: g.id, target, runAsAdmin,
+        gameProcess: a.gameProcess || '',
+        title: g.title || ''
+      }).then(res => {
+        if (res && res.ok) {
+          showToast(res.tracked ? '已启动助手「' + a.name + '」并开始计时' : '已打开助手「' + a.name + '」');
+        } else {
+          showToast('无法启动助手「' + a.name + '」：' + ((res && res.error) || '未知错误'));
+        }
+      }).catch(() => showToast('启动助手失败'));
+      return;
+    }
     if (DESKTOP && (window.cicle.openPathAs || window.cicle.openPath)) {
       if (!target) { showToast('已打开助手「' + a.name + '」'); return; }
       const runAsAdmin = state.adminAll === true || a.admin === true;
@@ -2402,8 +2421,9 @@
 
   /* ---------- 通用弹窗（添加游戏 / 路径设置 / 绑定助手 / IGDB） ---------- */
   let dlgType = null, dlgGameId = null, dlgPendingIcon = '', dlgPendingCover = '', dlgPendingBg = '', dlgTimer = 0, browseTargetId = '';
-  const DLG_TITLE = { 'add-game': '添加游戏', path: '游戏路径设置', assist: '绑定游戏助手', igdb: 'IGDB 凭证设置', 'igdb-result': '从 IGDB 补全资料', notes: '备注', update: '检查更新' };
+  const DLG_TITLE = { 'add-game': '添加游戏', path: '游戏路径设置', assist: '绑定游戏助手', igdb: 'IGDB 凭证设置', 'igdb-result': '从 IGDB 补全资料', notes: '备注', update: '检查更新', 'scan-games': '扫描文件夹入库' };
   let updateInfo = null;
+  const scanState = { root: '', loading: false, result: null, showAll: false, query: '', selected: new Set(), existed: new Set() };
 
   /* 资源管理器选中的文件只回传文件名：保留已填写的目录，仅替换文件名 */
   function mergePickedPath(current, fileName) {
@@ -2431,7 +2451,10 @@
   function renderDlg() {
     const titleEl = $('#dlgTitle'), body = $('#dlgBody');
     const dlgBox = $('#dlgBox');
-    if (dlgBox) dlgBox.classList.toggle('dlg-notes', dlgType === 'notes');
+    if (dlgBox) {
+      dlgBox.classList.toggle('dlg-notes', dlgType === 'notes');
+      dlgBox.classList.toggle('scan-dlg', dlgType === 'scan-games');
+    }
     browseTargetId = '';
     titleEl.textContent = DLG_TITLE[dlgType] || '';
     const g = dlgGame();
@@ -2443,7 +2466,7 @@
           '<label class="dlg-field"><span>封面图片（可选）</span><input id="fCover" class="dlg-file" type="file" accept="image/*"></label>' +
           '<div class="dlg-field"><span>游戏路径（可选，可稍后设置）</span><div class="dlg-path-row"><input id="fPath" type="text" placeholder="例如 D:\\Games\\MyGame\\game.exe" autocomplete="off"><button type="button" class="dlg-browse" data-browse="fPath" title="通过资源管理器选择文件">浏览…</button></div></div>' +
           (DESKTOP ? '<label class="dlg-check"><input id="fAddAdmin" type="checkbox"' + (state.adminAll ? ' checked disabled' : '') + '> 以管理员身份运行此游戏（启动时弹 UAC 确认）' + (state.adminAll ? '<span class="dlg-check-note">已在设置中开启「全部以管理员运行」，所有游戏默认提权</span>' : '') + '</label>' : '') +
-          '<p class="dlg-hint">添加后会出现在「全部」末尾，可在卡片详情里继续设置路径、绑定游戏助手。</p>' +
+          '<p class="dlg-hint">添加后会出现在「全部」末尾，可在卡片详情里继续设置路径、绑定游戏助手。<button type="button" class="dlg-scan-link" data-scan-folders>或从文件夹扫描入库…</button></p>' +
           '<div class="dlg-foot"><button type="button" class="btn btn-ghost" data-dlg-cancel>取消</button><button type="submit" class="btn btn-primary">添加游戏</button></div>' +
         '</form>';
     } else if (dlgType === 'path') {
@@ -2469,7 +2492,8 @@
         ? list.map(a =>
             '<div class="as-item">' +
               '<span class="dp-assist-ic">' + assistIconHTML(a) + '</span>' +
-              '<span class="as-info"><span class="as-name">' + esc(a.name) + (a.admin ? ' <span class="as-admin">管理员</span>' : '') + '</span>' + (a.target ? '<span class="as-target">' + esc(a.target) + '</span>' : '') + '</span>' +
+              '<span class="as-info"><span class="as-name">' + esc(a.name) + (a.admin ? ' <span class="as-admin">管理员</span>' : '') + (a.track ? ' <span class="as-track-badge">计时</span>' : '') + '</span>' + (a.target ? '<span class="as-target">' + esc(a.target) + '</span>' : '') + (a.track && a.gameProcess ? '<span class="as-target">结束判据：' + esc(a.gameProcess) + '</span>' : '') + '</span>' +
+              (DESKTOP ? '<button type="button" class="as-track-btn' + (a.track ? ' is-on' : '') + '" data-as-track="' + esc(a.id) + '" title="切换打开此助手时是否开始计时">' + (a.track ? '计时开' : '计时关') + '</button>' : '') +
               '<button type="button" class="as-unbind" data-unbind="' + esc(a.id) + '">解绑</button>' +
             '</div>').join('')
         : '<p class="as-empty">还没有绑定助手，在下方添加一个吧。</p>';
@@ -2485,7 +2509,9 @@
           '</div>' +
           '<div class="dlg-field"><span>打开地址或路径（可选）</span><div class="dlg-path-row"><input id="fAsTarget" type="text" placeholder="https://... 或 D:\\Tools\\assistant.exe" autocomplete="off"><button type="button" class="dlg-browse" data-browse="fAsTarget" title="通过资源管理器选择程序或文件夹">浏览…</button></div></div>' +
           (DESKTOP ? '<label class="dlg-check"><input id="fAsAdmin" type="checkbox"> 以管理员身份运行此助手（启动时弹 UAC 确认）</label>' : '') +
-          '<p class="dlg-hint">绑定后助手图标会显示在详情页游戏名下方、时长卡片上方，点击即可打开助手。</p>' +
+          (DESKTOP ? '<label class="dlg-check"><input id="fAsTrack" type="checkbox"> 打开此助手时开始计时（助手用于启动本游戏）</label>' : '') +
+          (DESKTOP ? '<div class="dlg-field" id="fAsProcWrap" hidden><span>游戏进程名（可选，常驻助手填写，如 YuanShen.exe）</span><input id="fAsProc" type="text" maxlength="80" placeholder="例如 YuanShen.exe" autocomplete="off"></div>' : '') +
+          '<p class="dlg-hint">绑定后助手图标会显示在详情页游戏名下方，点击即可打开助手；开启「计时」后助手启动会联动游戏运行状态与计时。</p>' +
           '<div class="dlg-foot"><button type="button" class="btn btn-ghost" data-dlg-cancel>关闭</button><button type="submit" class="btn btn-primary">绑定助手</button></div>' +
         '</form>';
     } else if (dlgType === 'igdb') {
@@ -2546,7 +2572,177 @@
             (has ? '<button type="button" class="btn btn-primary" data-update="open">前往下载</button>' : '') +
           '</div>' +
         '</div>';
+    } else if (dlgType === 'scan-games') {
+      renderScanDlg();
     }
+  }
+
+  /* ---------- 扫描文件夹入库：分层识别 + 用户勾选确认 ---------- */
+  const normScanPath = p => String(p || '').replace(/\//g, '\\').toLowerCase().replace(/\\+$/, '');
+  const TIER_META = {
+    A: { label: '确定', cls: 'is-a' },
+    B: { label: '高', cls: 'is-b' },
+    C: { label: '待确认', cls: 'is-c' },
+    D: { label: '其他程序', cls: 'is-d' }
+  };
+  function scanCandidates() {
+    const res = scanState.result;
+    if (!res || !Array.isArray(res.items)) return [];
+    const q = (scanState.query || '').trim().toLowerCase();
+    return res.items.filter(it => {
+      if (scanState.existed.has(normScanPath(it.path))) return false;
+      if (!scanState.showAll && it.tier === 'D') return false;
+      if (q && !(it.name + ' ' + it.path + ' ' + (it.reasons || []).join(' ')).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+  function scanRowsHTML() {
+    const list = scanCandidates();
+    if (!list.length) return '<p class="scan-empty">没有符合条件的候选程序，可尝试换一个文件夹或开启「显示全部程序」。</p>';
+    return list.map(it => {
+      const meta = TIER_META[it.tier] || TIER_META.D;
+      const on = scanState.selected.has(normScanPath(it.path));
+      return '<label class="scan-item' + (on ? ' is-checked' : '') + '">' +
+        '<input type="checkbox" class="scan-cb" data-scan-path="' + esc(normScanPath(it.path)) + '"' + (on ? ' checked' : '') + '>' +
+        '<span class="scan-info"><span class="scan-name">' + esc(it.name) + '</span>' +
+        '<span class="scan-path" title="' + esc(it.path) + '">' + esc(it.path) + '</span>' +
+        (it.reasons && it.reasons.length ? '<span class="scan-reason">' + esc(it.reasons.join(' · ')) + '</span>' : '') +
+        '</span>' +
+        '<span class="scan-tier ' + meta.cls + '">' + meta.label + '</span>' +
+      '</label>';
+    }).join('');
+  }
+  function renderScanDlg() {
+    if (dlgType !== 'scan-games') return;
+    const body = $('#dlgBody');
+    if (!body) return;
+    const res = scanState.result;
+    const counts = res ? { ...(res.tiers || { A: 0, B: 0, C: 0, D: 0 }) } : null;
+    const skip = res ? res.items.filter(it => scanState.existed.has(normScanPath(it.path))).length : 0;
+    body.innerHTML =
+      '<div class="scan-bar">' +
+        '<span class="scan-root" title="' + esc(scanState.root) + '">' + (scanState.root ? esc(scanState.root) : '尚未选择目标文件夹') + '</span>' +
+        '<button type="button" class="sp-mini" data-scan-pick>' + (scanState.root ? '换文件夹' : '选择文件夹') + '</button>' +
+      '</div>' +
+      (scanState.loading
+        ? '<p class="scan-empty">正在扫描游戏目录…</p>'
+        : !res
+          ? '<p class="scan-empty">点击「选择文件夹」开始扫描，例如 Steam 库目录、Epic 游戏目录或绿色版游戏所在文件夹。</p>'
+          : '<div class="scan-summary">默认不勾选，请手动确认：识别为游戏 <b>' + ((counts.A || 0) + (counts.B || 0)) + '</b> 个 · 待确认 <b>' + (counts.C || 0) + '</b> 个' +
+              (skip ? ' · 已在库中 ' + skip + ' 个已跳过' : '') +
+              (res.scannedDirs != null ? '<span class="scan-stat">（扫描 ' + res.scannedDirs + ' 个目录 / ' + res.scannedExe + ' 个程序）</span>' : '') + '</div>' +
+            '<div class="scan-tools">' +
+              '<input id="scanQuery" type="text" placeholder="筛选名称或路径" value="' + esc(scanState.query) + '" autocomplete="off">' +
+              '<label class="scan-all-toggle"><input type="checkbox" id="scanShowAll"' + (scanState.showAll ? ' checked' : '') + '> 显示全部程序</label>' +
+            '</div>' +
+            '<div class="scan-quick"><button type="button" class="sp-mini" data-scan-select="ab">全选已识别</button><button type="button" class="sp-mini" data-scan-select="none">清空选择</button></div>' +
+            '<div class="scan-list" id="scanList">' + scanRowsHTML() + '</div>') +
+      '<div class="dlg-foot"><button type="button" class="btn btn-ghost" data-dlg-cancel>取消</button>' +
+        '<button type="button" class="btn btn-primary" id="scanConfirmBtn" data-scan-confirm' + (!scanState.selected.size ? ' disabled' : '') + '>确认入库 ' + scanState.selected.size + ' 个</button>' +
+      '</div>';
+  }
+  function refreshScanSelection() {
+    $$('.scan-item').forEach(el => {
+      const cb = $('.scan-cb', el);
+      if (cb) el.classList.toggle('is-checked', !!cb.checked);
+    });
+    const btn = $('#scanConfirmBtn');
+    if (btn) {
+      btn.disabled = !scanState.selected.size;
+      btn.textContent = '确认入库 ' + scanState.selected.size + ' 个';
+    }
+  }
+  async function doScanGames(dir) {
+    if (!DESKTOP || !window.cicle || !window.cicle.scanGames) { showToast('仅桌面版支持扫描文件夹入库'); return; }
+    scanState.root = dir;
+    state.scanDir = dir;
+    try { localStorage.setItem(SCAN_DIR_KEY, dir); } catch (e) {}
+    scanState.loading = true;
+    scanState.result = null;
+    scanState.query = '';
+    scanState.showAll = false;
+    scanState.selected.clear();
+    scanState.existed = new Set(state.library.map(g => normScanPath(g.path)).filter(Boolean));
+    renderScanDlg();
+    try {
+      const res = await window.cicle.scanGames(dir);
+      scanState.loading = false;
+      if (!res || !res.ok) { scanState.result = null; renderScanDlg(); showToast((res && res.error) || '扫描失败'); return; }
+      scanState.result = res;
+      scanState.existed = new Set(state.library.map(g => normScanPath(g.path)).filter(Boolean));
+      // 默认一律不勾选：分级只是参考，入库必须逐项由用户确认
+      scanState.selected.clear();
+      renderScanDlg();
+      if (!res.items || !res.items.length) showToast('这个文件夹里没找到候选程序');
+    } catch (e) {
+      scanState.loading = false;
+      scanState.result = null;
+      renderScanDlg();
+      showToast('扫描失败：' + (e.message || '未知错误'));
+    }
+  }
+  function pickScanFolder() {
+    if (!DESKTOP || !window.cicle || !window.cicle.pickPath) { showToast('无法打开文件夹选择器'); return; }
+    window.cicle.pickPath({ mode: 'folder', title: '选择要扫描的游戏文件夹', buttonLabel: '扫描此文件夹' }).then(res => {
+      if (!res || res.canceled || !res.path) return;
+      if (dlgType !== 'scan-games') openDlg('scan-games');
+      doScanGames(res.path);
+    }).catch(() => {});
+  }
+  function openScanDialog() {
+    if (!DESKTOP || !window.cicle || !window.cicle.scanGames) { showToast('仅桌面版支持扫描文件夹入库'); return; }
+    if (state.scanDir) {
+      openDlg('scan-games');
+      doScanGames(state.scanDir);
+    } else {
+      pickScanFolder();
+    }
+  }
+  function confirmScanGames() {
+    const res = scanState.result;
+    if (!res || !scanState.selected.size) return;
+    const picked = (res.items || []).filter(it => scanState.selected.has(normScanPath(it.path)) && !scanState.existed.has(normScanPath(it.path)));
+    if (!picked.length) { showToast('没有可入库的游戏'); return; }
+    const existingTitles = new Set(state.library.map(g => g.title));
+    const created = [];
+    for (const it of picked) {
+      let title = String(it.name || pathBase(it.path)).replace(/\s+/g, ' ').trim().slice(0, 30) || pathBase(it.path);
+      let n = 2;
+      while (existingTitles.has(title)) { title = (String(it.name || pathBase(it.path)).slice(0, 27) + ' ' + n).slice(0, 30); n++; }
+      existingTitles.add(title);
+      const id = nextGameId();
+      const preset = ART_PRESETS[Math.abs(id) % ART_PRESETS.length];
+      const base = { id, title, en: title.toUpperCase().slice(0, 40), platform: 'pc', minutes: 0, daysAgo: 9999, installed: true, art: preset.art, pal: preset.pal.slice() };
+      state.customGames.push(base);
+      state.paths[id] = it.path;
+      state.library.push(Object.assign({}, base, { custom: null, path: it.path, assistants: [] }));
+      if (state.order.indexOf(id) === -1) state.order.push(id);
+      created.push({ id, g: state.library[state.library.length - 1] });
+    }
+    saveCustomGames(); savePaths(); saveOrder();
+    scanState.selected.clear();
+    closeDlg();
+    state.tab = 'all'; state.query = ''; state.onlyRecent = false; state.selecting = false; state.selected.clear();
+    const si = $('#searchInput'); if (si) si.value = '';
+    render();
+    showToast('已入库 ' + created.length + ' 个游戏，正在自动补齐封面…');
+    // 复用现有自动补封面流程：优先目录封面图，exe 图标兜底，不弹裁剪框
+    (async () => {
+      let done = 0;
+      for (const c of created) {
+        try {
+          const r = await autoCoverSource(c.g);
+          if (r && r.ok) { c.g.custom = r.data; state.customCovers[c.id] = r.data; done++; }
+        } catch (e) {}
+      }
+      if (done) { saveCovers(); render(); refreshDetail(); }
+    })();
+  }
+  function pathBase(p) {
+    const s = String(p || '');
+    const cut = Math.max(s.lastIndexOf('\\'), s.lastIndexOf('/'));
+    const name = cut >= 0 ? s.slice(cut + 1) : s;
+    return name.replace(/\.[^.]+$/, '');
   }
 
   /* 轻量检查更新：启动时静默检查（仅有新版本才提示），设置里手动检查总是显示结果 */
@@ -2835,8 +3031,13 @@
     const target = ($('#fAsTarget').value || '').trim().slice(0, 300);
     const adminBox = $('#fAsAdmin');
     const admin = !!(adminBox && adminBox.checked);
+    const trackBox = $('#fAsTrack');
+    const track = !!(trackBox && trackBox.checked);
+    const procWrap = $('#fAsProcWrap');
+    if (procWrap) procWrap.hidden = !track;
+    const gameProcess = track ? String(($('#fAsProc') || {}).value || '').trim().replace(/.*[\\/]/, '') : '';
     const list = Array.isArray(g.assistants) ? g.assistants : [];
-    list.push({ id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, icon: dlgPendingIcon || '', target, admin });
+    list.push({ id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, icon: dlgPendingIcon || '', target, admin, track, gameProcess });
     g.assistants = list;
     state.assistants[g.id] = list.map(a => Object.assign({}, a));
     saveAssistants();
@@ -2862,6 +3063,20 @@
     dlgPendingIcon = '';
     renderDlg();
     showToast('已解绑助手「' + removed.name + '」');
+  }
+
+  function toggleAssistantTrack(aid) {
+    const g = dlgGame();
+    if (!g) return;
+    const list = Array.isArray(g.assistants) ? g.assistants : [];
+    const a = list.find(x => x.id === aid);
+    if (!a) return;
+    a.track = a.track !== true;
+    if (!a.track) a.gameProcess = '';
+    state.assistants[g.id] = list.map(x => Object.assign({}, x));
+    saveAssistants();
+    renderDlg();
+    showToast(a.track ? '已开启「' + a.name + '」启动计时（可在绑定时填游戏进程名做常驻助手结束判据）' : '已关闭「' + a.name + '」启动计时');
   }
 
   /* ---------- 游玩计时 ----------
@@ -3173,7 +3388,7 @@
   /* ---------- 游戏库导出 / 导入（换机迁移） ---------- */
   const DATA_KEYS = [
     COVER_KEY, GROUPS_KEY, GROUP_VIEW_KEY, COLLAPSED_KEY, GAMES_KEY, PATHS_KEY, ASSIST_KEY,
-    ADMIN_ALL_KEY, ADMIN_GAMES_KEY, ORDER_KEY, SORT_KEY, REMOVED_KEY, AVATAR_KEY, BACKGROUND_KEY, BG_BLUR_KEY, BG_FADE_KEY, BG_IMAGES_KEY, DYNAMIC_BG_KEY, THEME_KEY, ACCENT_KEY,
+    ADMIN_ALL_KEY, ADMIN_GAMES_KEY, ORDER_KEY, SORT_KEY, REMOVED_KEY, AVATAR_KEY, BACKGROUND_KEY, BG_BLUR_KEY, BG_FADE_KEY, BG_IMAGES_KEY, DYNAMIC_BG_KEY, THEME_KEY, ACCENT_KEY, SCAN_DIR_KEY,
     META_KEY, PLAYTIME_KEY, LASTPLAY_KEY, SESSION_KEY, DAILY_KEY, NOTES_KEY, NOTES2_KEY, VAULT_KEY, STATUS_KEY, FAV_KEY
   ];
   function exportLibrary() {
@@ -3489,9 +3704,27 @@
         }
         return;
       }
+      if (e.target.closest('[data-scan-folders]')) { openScanDialog(); return; }
+      if (e.target.closest('[data-scan-pick]')) { pickScanFolder(); return; }
+      const scanSel = e.target.closest('[data-scan-select]');
+      if (scanSel) {
+        if (scanSel.dataset.scanSelect === 'ab') {
+          scanState.selected.clear();
+          scanCandidates().forEach(it => { if (it.tier === 'A' || it.tier === 'B') scanState.selected.add(normScanPath(it.path)); });
+          $$('.scan-cb').forEach(cb => { cb.checked = scanState.selected.has(cb.dataset.scanPath); });
+        } else {
+          scanState.selected.clear();
+          $$('.scan-cb').forEach(cb => { cb.checked = false; });
+        }
+        refreshScanSelection();
+        return;
+      }
+      if (e.target.closest('[data-scan-confirm]')) { confirmScanGames(); return; }
       if (e.target.closest('[data-dlg-cancel]')) { closeDlg(); return; }
       const unbind = e.target.closest('[data-unbind]');
       if (unbind) unbindAssistant(unbind.dataset.unbind);
+      const trackBtn = e.target.closest('[data-as-track]');
+      if (trackBtn) toggleAssistantTrack(trackBtn.dataset.asTrack);
     });
     $('#dlg').addEventListener('change', e => {
       if (e.target.id === 'dlgPathFile') {
@@ -3511,6 +3744,26 @@
         const f = e.target.files && e.target.files[0];
         if (!f) { dlgPendingCover = ''; dlgPendingBg = ''; return; }
         importCover(f, (data, bgData) => { dlgPendingCover = data; dlgPendingBg = bgData || ''; });
+      } else if (e.target.classList && e.target.classList.contains('scan-cb')) {
+        const k = e.target.dataset.scanPath;
+        if (e.target.checked) scanState.selected.add(k); else scanState.selected.delete(k);
+        refreshScanSelection();
+      } else if (e.target.id === 'fAsTrack') {
+        const wrap = $('#fAsProcWrap');
+        if (wrap) wrap.hidden = !e.target.checked;
+      } else if (e.target.id === 'scanShowAll') {
+        scanState.showAll = !!e.target.checked;
+        const list = $('#scanList');
+        if (list) list.innerHTML = scanRowsHTML();
+        refreshScanSelection();
+      }
+    });
+    $('#dlg').addEventListener('input', e => {
+      if (e.target.id === 'scanQuery') {
+        scanState.query = e.target.value || '';
+        const list = $('#scanList');
+        if (list) list.innerHTML = scanRowsHTML();
+        refreshScanSelection();
       }
     });
     $('#dlg').addEventListener('click', e => {
@@ -3914,6 +4167,7 @@
       if (action === 'path-check') { setSettings(false); runPathCheck(); return; }
       if (action === 'data-export') { setSettings(false); exportLibrary(); return; }
       if (action === 'data-import') { setSettings(false); importLibrary(); return; }
+      if (action === 'scan-games') { setSettings(false); openScanDialog(); return; }
       if (action === 'cover-scan-all') { setSettings(false); scanAllCovers(); return; }
       setSettings(false);
       if (action === 'restore') restoreLibrary();

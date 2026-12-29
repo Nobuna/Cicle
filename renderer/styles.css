@@ -568,7 +568,7 @@ html.is-light .crop-bg-scrim { background: linear-gradient(180deg, rgba(248, 251
   right: -4px;
   z-index: 90;
   width: 290px;
-  padding: 12px;
+  padding: 10px;
   background: var(--pop-bg);
   border: 1px solid var(--glass-line);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -582,7 +582,7 @@ html.is-light .crop-bg-scrim { background: linear-gradient(180deg, rgba(248, 251
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 8px 5px;
+  padding: 2px 8px 3px;
   color: var(--text-3);
   font-size: 11px;
   font-weight: 600;
@@ -602,7 +602,7 @@ html.is-light .crop-bg-scrim { background: linear-gradient(180deg, rgba(248, 251
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px 2px;
+  padding: 4px 8px 2px;
   color: var(--text-3);
   font-size: 10px;
   font-weight: 700;
@@ -656,8 +656,8 @@ html.is-light .sp-swatch-custom { background: rgba(255, 255, 255, .65); }
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
-  padding: 3px 8px;
+  min-height: 30px;
+  padding: 2px 8px;
   border-radius: 12px;
   transition: background .12s;
 }
@@ -743,7 +743,7 @@ html.is-light .sp-range { background: rgba(18, 28, 48, .16); }
 .sp-mini:hover { background: rgba(var(--accent-rgb), .16); color: #fff; }
 .sp-sep-line {
   height: 1px;
-  margin: 6px 8px;
+  margin: 4px 8px;
   background: var(--line);
 }
 .sp-row-actions { gap: 8px; min-height: 30px; }
@@ -2547,7 +2547,7 @@ body.is-selecting .game-card:hover .cover { transform: translateY(-2px); }
 }
 
 /* ============ 备注弹窗：逐条记录 + 保密加密 ============ */
-.sp-vault-pwd { margin: 0 4px 4px; padding: 8px 10px; }
+.sp-vault-pwd { margin: 0 4px 3px; padding: 4px 10px; }
 .dlg.dlg-notes { width: min(520px, 100%); }
 .nt-vault {
   display: flex;
@@ -3129,3 +3129,65 @@ body.is-stats .main-inner { padding-bottom: 16px; }
 
 html.is-light .stats-badge { background: rgba(255, 255, 255, .72); border-color: rgba(18, 28, 48, .1); }
 html.is-light .rank-cover { box-shadow: 0 4px 12px -3px rgba(30, 45, 80, .26), 0 0 0 1px rgba(255, 255, 255, .8) inset; }
+
+/* 扫描文件夹入库：分层识别候选列表 */
+.dlg-scan-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.dlg-scan-link:hover { filter: brightness(1.15); }
+.dlg.scan-dlg { width: min(620px, 100%); }
+.scan-bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); }
+.scan-root { flex: 1; min-width: 0; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-summary { margin: 10px 0 8px; font-size: 12px; color: var(--text-2); line-height: 1.5; }
+.scan-summary b { color: var(--accent); font-size: 13px; }
+.scan-stat { color: var(--text-3); font-size: 11px; }
+.scan-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.scan-tools input[type="text"] { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font-size: 12px; outline: none; }
+.scan-tools input[type="text"]:focus { border-color: rgba(var(--accent-rgb), .55); }
+.scan-all-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-2); white-space: nowrap; cursor: pointer; }
+.scan-all-toggle input { accent-color: var(--accent); }
+.scan-quick { display: flex; gap: 6px; margin-bottom: 8px; }
+.scan-list { display: flex; flex-direction: column; gap: 5px; max-height: min(300px, 42vh); overflow-y: auto; padding-right: 3px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; }
+.scan-item { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .035); cursor: pointer; transition: border-color .14s, background .14s; }
+.scan-item:hover { background: rgba(255, 255, 255, .06); }
+.scan-item.is-checked { border-color: rgba(var(--accent-rgb), .36); background: rgba(var(--accent-rgb), .06); }
+.scan-cb { flex: none; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.scan-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.scan-name { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-path { font-size: 10px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-reason { font-size: 10px; color: rgba(var(--accent-rgb), .9); }
+.scan-tier { flex: none; padding: 2px 7px; border-radius: 7px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.scan-tier.is-a { background: rgba(var(--accent-rgb), .2); color: var(--accent); }
+.scan-tier.is-b { background: rgba(96, 189, 128, .18); color: #7fd9a3; }
+.scan-tier.is-c { background: rgba(255, 184, 77, .16); color: #ffc46e; }
+.scan-tier.is-d { background: rgba(255, 255, 255, .08); color: var(--text-3); }
+.scan-empty { margin: 10px 0; padding: 18px 12px; border: 1px dashed var(--line); border-radius: 11px; text-align: center; font-size: 12px; color: var(--text-3); line-height: 1.6; }
+#scanConfirmBtn:disabled { opacity: .5; cursor: not-allowed; }
+html.is-light .scan-item { background: rgba(255, 255, 255, .5); }
+html.is-light .scan-item.is-checked { background: rgba(var(--accent-rgb), .09); }
+html.is-light .scan-tier.is-b { color: #24804b; }
+html.is-light .scan-tier.is-c { color: #9a5d10; }
+.as-track-badge {
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(var(--accent-rgb), .18);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+.as-track-btn {
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: none;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.as-track-btn.is-on { border-color: rgba(var(--accent-rgb), .5); background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+.as-track-btn:hover { border-color: rgba(var(--accent-rgb), .6); }
+html.is-light .as-name { color: var(--text); }

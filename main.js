@@ -323,7 +323,7 @@ const PROC_SNAP_TYPE = [
   '    if (h == new IntPtr(-1)) return "";',
   '    var e = new ENTRY(); e.dwSize = (uint)Marshal.SizeOf(typeof(ENTRY));',
   '    if (Process32First(h, ref e)) {',
-  '      do { sb.Append(e.th32ProcessID).Append(",").Append(e.th32ParentProcessID).Append(";"); }',
+  '      do { sb.Append(e.th32ProcessID).Append(",").Append(e.th32ParentProcessID).Append(",").Append(e.szExeFile).Append(";"); }',
   '      while (Process32Next(h, ref e));',
   '    }',
   '    CloseHandle(h);',
@@ -334,19 +334,21 @@ const PROC_SNAP_TYPE = [
 ].join('\n');
 
 /* 进程树监控：每拍刷新子孙进程集合，输出 "PIDS 1,2,3"；全部退出输出 "EXITED" 并结束 */
-function buildTreeMonitorScript(rootPid, ownerPid) {
+function buildTreeMonitorScript(rootPid, ownerPid, gameProcess) {
+  const gp = cleanGameProcess(gameProcess);
   return [
     "$ErrorActionPreference = 'SilentlyContinue'",
     PROC_SNAP_TYPE,
     '$root = ' + rootPid,
     '$owner = ' + ownerPid,
+    '$gameProc = ' + psQuote(gp.toLowerCase()),
     "$tracked = New-Object 'System.Collections.Generic.HashSet[int]'",
     '[void]$tracked.Add($root)',
     '$t0 = Get-Date',
     'while ($true) {',
     '  if (-not (Get-Process -Id $owner -ErrorAction SilentlyContinue)) { break }',
     '  $raw = [CicleProcSnap]::Dump()',
-    "  $procs = foreach ($r in @($raw.Split(';') | Where-Object { $_ })) { $a = $r.Split(','); [pscustomobject]@{ C = [int]$a[0]; P = [int]$a[1] } }",
+    "  $procs = foreach ($r in @($raw.Split(';') | Where-Object { $_ })) { $a = $r.Split(','); [pscustomobject]@{ C = [int]$a[0]; P = [int]$a[1]; N = $(if ($a.Length -gt 2) { ($a[2] -split '[\\\\/]')[-1].ToLower() } else { '' }) } }",
     "  $alive = New-Object 'System.Collections.Generic.HashSet[int]'",
     '  foreach ($p in $procs) { [void]$alive.Add($p.C) }',
     '  $changed = $true',
@@ -357,6 +359,21 @@ function buildTreeMonitorScript(rootPid, ownerPid) {
     '    }',
     '  }',
     '  foreach ($id in @($tracked)) { if (-not $alive.Contains($id)) { [void]$tracked.Remove($id) } }',
+    '  if ($gameProc -ne "" -and $tracked.Count -gt 0) {',
+    '    $matched = @($procs | Where-Object { $_.N -eq $gameProc -and $tracked.Contains($_.C) })',
+    '    if ($matched.Count -gt 0) {',
+    "      $gameIds = New-Object 'System.Collections.Generic.HashSet[int]'",
+    '      foreach ($m in $matched) { [void]$gameIds.Add($m.C) }',
+    '      $changed = $true',
+    '      while ($changed) {',
+    '        $changed = $false',
+    '        foreach ($p in $procs) {',
+    '          if ($gameIds.Contains($p.P) -and -not $gameIds.Contains($p.C)) { [void]$gameIds.Add($p.C); $changed = $true }',
+    '        }',
+    '      }',
+    '      $tracked = $gameIds',
+    '    }',
+    '  }',
     "  if ($tracked.Count -eq 0) { [Console]::Out.WriteLine('EXITED'); break }",
     "  $ids = ($tracked | Sort-Object) -join ','",
     "  [Console]::Out.WriteLine('PIDS ' + $ids)",
@@ -366,11 +383,17 @@ function buildTreeMonitorScript(rootPid, ownerPid) {
   ].join('\n');
 }
 
+/* 游戏进程名收敛为纯文件名（防 PowerShell 注入，也避免填了全路径匹配不上） */
+function cleanGameProcess(raw) {
+  const s = String(raw || '').trim().replace(/.*[\\/]/, '').toLowerCase();
+  return /^[a-z0-9_.\-\u4e00-\u9fa5]+\.(exe|com)$/.test(s) ? s : '';
+}
+
 function startTreeMonitor(id, entry) {
   if (process.platform !== 'win32') return;
   let ps;
   try {
-    ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', buildTreeMonitorScript(entry.pid, process.pid)], {
+    ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', buildTreeMonitorScript(entry.pid, process.pid, entry.gameProcess)], {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore']
     });
@@ -405,8 +428,8 @@ function startTreeMonitor(id, entry) {
 }
 
 /* ---------- 启动 / 停止游戏（含 UAC 提权支持） ---------- */
-function makeEntry(id, pid, target, title) {
-  const entry = { child: null, pid, path: target, title: title || '', pids: pid ? [pid] : [], monitor: null, finalize: null, rootExited: false, elevated: false, startedAt: Date.now() };
+function makeEntry(id, pid, target, title, gameProcess) {
+  const entry = { child: null, pid, path: target, title: title || '', pids: pid ? [pid] : [], monitor: null, finalize: null, rootExited: false, elevated: false, startedAt: Date.now(), gameProcess: cleanGameProcess(gameProcess) };
   runningGames.set(id, entry);
   refreshTrayMenu();
   let done = false;
@@ -523,7 +546,7 @@ function elevatedKillPids(pids) {
 
 /* 启动并跟踪游戏进程：forceElevated=true 时直接走 UAC 提权；否则先直接启动，失败再提权。
  * 返回 { entry } / { error } / null（不支持的格式） */
-async function spawnGame(id, target, extraArgs, forceElevated, title) {
+async function spawnGame(id, target, extraArgs, forceElevated, title, gameProcess) {
   const exeLike = /\.(exe|com)$/i.test(target);
   const batchLike = /\.(bat|cmd)$/i.test(target);
   if (!exeLike && !batchLike) return null;
@@ -533,7 +556,7 @@ async function spawnGame(id, target, extraArgs, forceElevated, title) {
   if (!forceElevated) {
     const direct = await trySpawnDirect(exe, target, args);
     if (direct.ok) {
-      const entry = makeEntry(id, direct.child.pid, target, title);
+      const entry = makeEntry(id, direct.child.pid, target, title, gameProcess);
       attachChild(entry, direct.child);
       startTreeMonitor(id, entry);
       return { entry };
@@ -542,7 +565,7 @@ async function spawnGame(id, target, extraArgs, forceElevated, title) {
   // 提权启动（用户设置了「以管理员身份运行」，或普通启动失败）
   const elev = await launchElevated(exe, target, args);
   if (elev.ok) {
-    const entry = makeEntry(id, elev.pid, target, title);
+    const entry = makeEntry(id, elev.pid, target, title, gameProcess);
     entry.elevated = true;
     startTreeMonitor(id, entry);
     return { entry };
@@ -603,6 +626,190 @@ function cleanPath(raw) {
   return p;
 }
 
+/* ---------- 扫描入库：分层识别文件夹里的游戏候选 ----------
+ * A 平台清单（Steam/Epic/GOG）· B 游戏目录结构 · C 引擎/依赖特征 · D 仅裸 exe
+ * 只做本地只读扫描，结果交给用户勾选确认，不自动入库。 */
+const GAME_SYS_SEG = /^(windows|winsxs|system32|syswow64|drivers|driverstore|programdata|\$recycle\.bin|recovery|perflogs|msocache|appdata|application data)$/i;
+const GAME_SKIP_DIR = /^(node_modules|__pycache__|\.git|cache|caches|logs?|temp|tmp|screenshots?|screens|crashdumps?|backup|fonts|audio|sounds?|videos?|movies|localization|locale|diagnosis|diagnosis_tool|hardware|repair|updater|downloads?|tools?|utils?|crashreport|installer|uninstall|_commonredist)$/i;
+const GAME_HARD_SKIP = /^(unins000|uninst|uninstall|uninstaller|vcredist|dxsetup|directx|redist|crashhandler|crashreporter|keygen|activator|activation|patcher|reg|readme|license|eula|dnprepairer|hardwareupdatetool|diagnosis_tool|diagnosistool|tinydl|.*widgetlauncher)$/i;
+const GAME_TOOL_HINT = /^(setup|install|update|updater|config|configure|settings|editor|server|dedicated|benchmark|bootstrap|helper|service|tools?|utils?|cleanup|repair|repairer|diagnos|hardware|download|widget|portfolio|crash|monitor|detect|fix|log|report|installscript|uninst)/i;
+const GAME_LAUNCHER_DIR = /[\\/](wegamelauncher|ldplayer|mumuplayer|mumulauncher|bluestacks|noxplayer|steamclient|epicgameslauncher|goggalaxy|accelerator|diagnosis_tool|hardware)[\\/]/i;
+const GAME_GENERIC_EXE = /^(game|launcher|start|run|main|client|bin|exe|play|app|bootstrap|loader)$/i;
+const GAME_PLATFORM_DIR = /[\\/](steamapps[\\/]common|epic games|gog games|wegameapps|windowsapps|battle\.net|ubisoft connect|origin games|ea games|riot games|tencent games|game pass)[\\/]/i;
+const GAME_STRUCT_DIR = /^(bin|bin32|bin64|binaries|binary|win32|win64|x86|x64|release|content|engine|game|data|pak|paks|resources|assets|_commonredist|redist|plugins|runtime|libs?)$/i;
+const GAME_ENGINE_DLL = /^(steam_api(64)?|unityplayer|ue4|ue5|unreal|epiconlineservices|eossdk|sdl2?|galaxy64|fmod|wwise|bink2?|physx|cryengine|frostbite|gameoverlayrenderer|steamoverlayvideorenderer|vulkan-1|d3dcompiler_47)\.dll$/i;
+const GAME_ASSET_EXT = /\.(pak|uasset|unity3d|assetbundle|bnk|wad|vis|vpk|gcf|npk|ipa|big|bsa|esm|arc|pakx|dat)$/i;
+const GAME_ENGINE_SIG = /unityplayer|unrealengine|steamapi|epiconlineservices|frostbite|cryengine|gameengine|riot games|\bvalve\b|\bunity\b/i;
+
+function normGamePath(p) { return String(p || '').replace(/\//g, '\\').toLowerCase().replace(/\\+$/, ''); }
+function safeReadText(p, max) {
+  try { return fs.readFileSync(p, 'utf8').slice(0, max || 512 * 1024); } catch (e) { return ''; }
+}
+function readDirSafe(d) {
+  try { return fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return []; }
+}
+function walkManifests(root, depth, out) {
+  if (depth > 3 || out.length > 60) return;
+  for (const e of readDirSafe(root)) {
+    if (GAME_SYS_SEG.test(e.name) || GAME_SKIP_DIR.test(e.name)) continue;
+    const full = path.join(root, e.name);
+    if (e.isFile() && /\.(item|info)$/i.test(e.name)) {
+      const txt = safeReadText(full, 256 * 1024);
+      if (e.name.toLowerCase().endsWith('.item')) {
+        try {
+          const j = JSON.parse(txt);
+          if (j && j.DisplayName && j.InstallLocation && j.LaunchExecutable) {
+            const exe = path.join(j.InstallLocation, j.LaunchExecutable);
+            if (fs.existsSync(exe)) out.push({ dir: path.dirname(exe), exe, name: String(j.DisplayName).slice(0, 40), reason: 'Epic 清单' });
+          }
+        } catch (err) {}
+      } else if (/^goggame-.*\.info$/i.test(e.name)) {
+        try {
+          const j = JSON.parse(txt);
+          const task = j && Array.isArray(j.playTasks) && j.playTasks.find(t => t && t.path && !/^URL$/i.test(t.type || ''));
+          if (j && j.name && task) {
+            const exe = path.resolve(j.InstallLocation || path.dirname(full), task.path);
+            if (fs.existsSync(exe)) out.push({ dir: path.dirname(exe), exe, name: String(j.name).slice(0, 40), reason: 'GOG 清单' });
+          }
+        } catch (err) {}
+      }
+    }
+    if (e.isDirectory()) walkManifests(full, depth + 1, out);
+  }
+}
+function collectSteamManifests(root, out) {
+  // 兼容直接选 steamapps/common、steamapps 或 Steam 根目录
+  const dirs = [root, path.join(root, 'steamapps'), path.dirname(root), path.join(path.dirname(root), 'steamapps')];
+  for (const d of dirs) {
+    let ents; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { continue; }
+    for (const e of ents) {
+      if (!e.isFile() || !/^appmanifest_\d+\.acf$/i.test(e.name)) continue;
+      const txt = safeReadText(path.join(d, e.name), 64 * 1024);
+      const name = (txt.match(/"name"\s+"([^"]+)"/) || [])[1];
+      const inst = (txt.match(/"installdir"\s+"([^"]+)"/) || [])[1];
+      if (!name || !inst) continue;
+      const gameDir = path.join(path.join(d, 'common'), inst);
+      if (!fs.existsSync(gameDir)) continue;
+      out.push({ dir: gameDir, exe: '', name: String(name).slice(0, 40), reason: 'Steam 清单' });
+    }
+  }
+}
+function scanGamesFolder(rawDir) {
+  const root = cleanPath(rawDir);
+  if (!root || !fs.existsSync(root)) return { ok: false, error: '文件夹不存在：' + root };
+  let st; try { st = fs.statSync(root); } catch (e) { return { ok: false, error: '无法读取该文件夹' }; }
+  if (!st.isDirectory()) return { ok: false, error: '请选择文件夹，而不是单个文件' };
+  if (root.split(/[\\/]/).filter(Boolean).some(p => GAME_SYS_SEG.test(p))) {
+    return { ok: true, root, scannedDirs: 0, scannedExe: 0, items: [] };
+  }
+
+  const manifests = [];
+  collectSteamManifests(root, manifests);
+  walkManifests(root, 0, manifests);
+  const manByDir = new Map();
+  for (const m of manifests) {
+    const k = normGamePath(m.dir);
+    if (!manByDir.has(k)) manByDir.set(k, m);
+  }
+
+  const exes = [];
+  let scannedDirs = 0;
+  const seenDir = new Set();
+  function walk(dir, depth, inherited) {
+    if (depth > 3 || exes.length > 500 || scannedDirs > 1500 || seenDir.size > 1500) return;
+    const key = normGamePath(dir);
+    if (seenDir.has(key)) return;
+    seenDir.add(key); scannedDirs++;
+    const ents = readDirSafe(dir);
+    const prev = inherited || { struct: false, asset: false, engine: false, platform: false, manifest: null };
+    let structHit = prev.struct, assetHit = prev.asset, engineDll = prev.engine;
+    const platformHit = prev.platform || GAME_PLATFORM_DIR.test(dir + '\\');
+    let manifest = prev.manifest || manByDir.get(key) || manByDir.get(normGamePath(path.dirname(dir))) || null;
+    const subDirs = [];
+    for (const e of ents) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (GAME_SYS_SEG.test(e.name) || GAME_SKIP_DIR.test(e.name)) continue;
+        subDirs.push(full);
+        if (GAME_STRUCT_DIR.test(e.name)) structHit = true;
+      } else if (e.isFile()) {
+        if (/\.exe$/i.test(e.name)) {
+          const base = path.basename(e.name, '.exe');
+          const launcherTool = GAME_LAUNCHER_DIR.test(full + '\\') && (GAME_TOOL_HINT.test(base) || GAME_GENERIC_EXE.test(base));
+          if (!GAME_HARD_SKIP.test(base) && !launcherTool) {
+            try {
+              const s = fs.statSync(full);
+              exes.push({ name: e.name, path: full, dir, size: s.size });
+            } catch (err) {}
+          }
+        } else if (GAME_ENGINE_DLL.test(e.name)) engineDll = true;
+        else if (GAME_ASSET_EXT.test(e.name)) assetHit = true;
+      }
+    }
+    for (const e of exes) {
+      if (e.dir !== dir) continue;
+      const m = manifest;
+      const base = path.basename(e.name, '.exe');
+      const reasons = [];
+      let tier = 'D';
+      if (m && (!m.exe || normGamePath(m.exe) === normGamePath(e.path))) {
+        tier = 'A';
+        reasons.push(m.reason);
+      } else if (platformHit) {
+        tier = 'B'; reasons.push('平台游戏目录');
+      } else if (structHit || assetHit) {
+        tier = 'B'; reasons.push(structHit ? '游戏目录结构' : '游戏资源文件');
+      } else if (engineDll) {
+        tier = 'C'; reasons.push('含游戏引擎依赖');
+      } else if (tier === 'D') {
+        try {
+          const fd = fs.openSync(e.path, 'r');
+          const buf = Buffer.alloc(96 * 1024);
+          const n = fs.readSync(fd, buf, 0, buf.length, 0);
+          fs.closeSync(fd);
+          if (GAME_ENGINE_SIG.test(buf.slice(0, n).toString('latin1'))) {
+            tier = 'C'; reasons.push('含游戏引擎特征');
+          }
+        } catch (err) {}
+      }
+      if (tier !== 'A' && GAME_LAUNCHER_DIR.test(e.path)) {
+        tier = 'C';
+        reasons.push('启动器/模拟器组件');
+      }
+      if (tier !== 'A' && GAME_TOOL_HINT.test(base)) {
+        tier = 'D';
+        reasons.push('疑似工具程序');
+      }
+      e.score = (tier === 'A' ? 400 : tier === 'B' ? 300 : tier === 'C' ? 200 : 0) +
+        (reasons.length > 1 ? 10 : 0) + Math.min(30, Math.round(e.size / 1024 / 1024)) +
+        (base.toLowerCase() === path.basename(dir).toLowerCase() ? 20 : 0);
+      e.tier = tier;
+      e.reasons = reasons;
+      e.gameName = (m && m.name) || (GAME_GENERIC_EXE.test(base) ? path.basename(dir) : base.replace(/[_-]+(win64|win32|x64|x86|64bit|release|retail)$/i, ''));
+      e.gameName = String(e.gameName).replace(/\s+/g, ' ').trim().slice(0, 30) || path.basename(dir).slice(0, 30);
+      e.manifestDir = m ? normGamePath(m.dir) : '';
+    }
+    const next = { struct: structHit, asset: assetHit, engine: engineDll, platform: platformHit, manifest };
+    for (const sd of subDirs) walk(sd, depth + 1, next);
+  }
+  walk(root, 0);
+
+  // 同一游戏目录只保留最可能的主程序（清单命中优先，其次体积/命名相近）
+  const byGroup = new Map();
+  for (const e of exes) {
+    const group = e.manifestDir || (e.tier === 'A' || e.tier === 'B' ? normGamePath(path.dirname(e.dir)) : normGamePath(e.path));
+    const prev = byGroup.get(group);
+    if (!prev || e.score > prev.score) byGroup.set(group, e);
+  }
+  const items = Array.from(byGroup.values())
+    .sort((a, b) => (a.tier.localeCompare(b.tier)) || b.score - a.score || a.gameName.localeCompare(b.gameName, 'zh-CN'))
+    .slice(0, 160)
+    .map(e => ({ name: e.gameName, path: e.path, tier: e.tier, reasons: e.reasons, size: e.size }));
+  const tiers = { A: 0, B: 0, C: 0, D: 0 };
+  items.forEach(x => { tiers[x.tier]++; });
+  return { ok: true, root, scannedDirs, scannedExe: exes.length, items, tiers };
+}
+
 /* ---------- IPC ---------- */
 function registerIpc() {
   // 通过系统资源管理器选择文件（返回完整绝对路径）
@@ -625,6 +832,12 @@ function registerIpc() {
     });
     if (result.canceled || !result.filePaths || !result.filePaths.length) return { canceled: true, path: '' };
     return { canceled: false, path: result.filePaths[0] };
+  });
+
+  // 扫描入库：识别目标文件夹里的游戏候选（只读，返回分层结果供用户勾选）
+  ipcMain.handle('cicle:scan-games', async (_event, rawDir) => {
+    try { return scanGamesFolder(rawDir); }
+    catch (e) { return { ok: false, error: e.message || '扫描失败' }; }
   });
 
   // 路径体检：批量检查游戏路径（.lnk 会解析到目标）是否仍然存在
@@ -1085,6 +1298,7 @@ function registerIpc() {
 
   // 启动游戏（可跟踪运行状态）：返回 { ok, tracked, pid } 或 { ok:false, error }
   ipcMain.handle('cicle:launch-game', async (_event, opts = {}) => launchGameOpts(opts));
+  ipcMain.handle('cicle:launch-assistant', async (_event, opts = {}) => launchAssistantOpts(opts));
 
   // 停止正在运行的游戏（结束整棵进程树：启动器 + 真正的游戏进程）
   ipcMain.handle('cicle:stop-game', async (_event, rawId) => stopGameById(rawId));
@@ -1160,6 +1374,46 @@ async function launchGameOpts(opts = {}) {
   const res = await spawnGame(id, launchTarget, extraArgs, runAsAdmin, title);
   if (!res) {
     // 解析后仍不是可执行文件（.url / 目录等）：交给系统打开，无法跟踪运行状态
+    const err = await shell.openPath(target);
+    return err ? { ok: false, error: err } : { ok: true, tracked: false };
+  }
+  if (res.error) return { ok: false, error: res.error };
+  notifyGameStarted({ id, startedAt: res.entry.startedAt });
+  return { ok: true, tracked: true, pid: res.entry.pid, elevated: !!res.entry.elevated, startedAt: res.entry.startedAt };
+}
+
+/* 助手启动器模式：把助手纳入该游戏的 runningGames 进程树监控，从而正常计时 / 显示停止按钮。
+ * 常驻助手（WeGame / MuMu / 加速器等）可填 gameProcess，监控到该游戏进程后只跟踪游戏进程树，
+ * 助手继续常驻也不影响结束判定。 */
+async function launchAssistantOpts(opts = {}) {
+  const id = Number(opts && opts.id);
+  const target = cleanPath(opts && opts.target);
+  if (!Number.isFinite(id)) return { ok: false, error: '参数错误' };
+  if (!target) return { ok: false, error: '未设置助手路径' };
+  if (/^https?:\/\//i.test(target)) {
+    try { await shell.openExternal(target); return { ok: true, tracked: false, external: true }; }
+    catch (e) { return { ok: false, error: e.message || '无法打开链接' }; }
+  }
+  if (!path.isAbsolute(target)) return { ok: false, error: '请填写完整路径' };
+  if (!fs.existsSync(target)) return { ok: false, error: '路径不存在：' + target };
+  const exist = runningGames.get(id);
+  if (exist) return { ok: true, tracked: true, already: true, pid: exist.pid, startedAt: exist.startedAt };
+
+  let launchTarget = target;
+  let extraArgs = [];
+  if (/\.lnk$/i.test(target)) {
+    try {
+      const sc = shell.readShortcutLink(target);
+      if (sc && sc.target && fs.existsSync(sc.target)) {
+        launchTarget = cleanPath(sc.target);
+        extraArgs = splitArgs(sc.args || '');
+      }
+    } catch (e) {}
+  }
+  const title = typeof opts.title === 'string' && opts.title.trim() ? opts.title.trim().slice(0, 60) : '';
+  const gp = cleanGameProcess(opts.gameProcess);
+  const res = await spawnGame(id, launchTarget, extraArgs, !!opts.runAsAdmin, title, gp);
+  if (!res) {
     const err = await shell.openPath(target);
     return err ? { ok: false, error: err } : { ok: true, tracked: false };
   }
