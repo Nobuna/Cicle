@@ -2421,8 +2421,17 @@
 
   /* ---------- 通用弹窗（添加游戏 / 路径设置 / 绑定助手 / IGDB） ---------- */
   let dlgType = null, dlgGameId = null, dlgPendingIcon = '', dlgPendingCover = '', dlgPendingBg = '', dlgTimer = 0, browseTargetId = '';
-  const DLG_TITLE = { 'add-game': '添加游戏', path: '游戏路径设置', assist: '绑定游戏助手', igdb: 'IGDB 凭证设置', 'igdb-result': '从 IGDB 补全资料', notes: '备注', update: '检查更新', 'scan-games': '扫描文件夹入库' };
+  const DLG_TITLE = { 'add-game': '添加游戏', path: '游戏路径设置', assist: '绑定游戏助手', igdb: 'IGDB 凭证设置', 'igdb-result': '从 IGDB 补全资料', notes: '备注', update: '检查更新', 'scan-games': '扫描文件夹入库', about: '关于 CiCle' };
   let updateInfo = null;
+  let appVersion = '1.1.1';
+  async function refreshAppVersion() {
+    if (DESKTOP && window.cicle && window.cicle.getVersion) {
+      try { const v = await window.cicle.getVersion(); if (v) appVersion = String(v); } catch (e) {}
+    }
+    const el = $('#spAboutVer');
+    if (el) el.textContent = 'v' + appVersion + ' · 本地游戏库';
+    return appVersion;
+  }
   const scanState = { root: '', loading: false, result: null, showAll: false, query: '', selected: new Set(), existed: new Set() };
 
   /* 资源管理器选中的文件只回传文件名：保留已填写的目录，仅替换文件名 */
@@ -2570,6 +2579,33 @@
           '<p class="dlg-hint">' + msg + '</p>' +
           '<div class="dlg-foot"><button type="button" class="btn btn-ghost" data-dlg-cancel>关闭</button>' +
             (has ? '<button type="button" class="btn btn-primary" data-update="open">前往下载</button>' : '') +
+          '</div>' +
+        '</div>';
+    } else if (dlgType === 'about') {
+      const ver = esc(appVersion || '1.1.1');
+      body.innerHTML =
+        '<div class="about-card">' +
+          '<div class="about-hero">' +
+            '<div><div class="about-logo">CiCle</div><div class="about-tagline">本地游戏库 · 把已安装的游戏整理成一面封面墙</div></div>' +
+            '<span class="about-badge">v' + ver + '</span>' +
+          '</div>' +
+          '<div class="about-grid">' +
+            '<div class="about-kv"><span>当前版本</span><b>v' + ver + '</b></div>' +
+            '<div class="about-kv"><span>更新来源</span><b>Nobuna/Cicle · GitHub Releases</b></div>' +
+            '<div class="about-kv"><span>数据存储</span><b>本机 %APPDATA%\\Cicle</b></div>' +
+            '<div class="about-kv"><span>开源许可</span><b>MIT License</b></div>' +
+          '</div>' +
+          '<p class="about-desc">纯本地运行，无账号、无云端同步、不上传任何数据。只统计由 CiCle 启动（或开启助手启动器模式）的游戏时长；保密备注使用用户密码 + Windows DPAPI 双层加密，密钥不落盘。</p>' +
+          '<div class="about-links">' +
+            '<button type="button" class="about-link" data-about-url="https://github.com/Nobuna/Cicle">GitHub 仓库</button>' +
+            '<button type="button" class="about-link" data-about-url="https://github.com/Nobuna/Cicle/releases/latest">下载最新版</button>' +
+            '<button type="button" class="about-link" data-about-url="https://github.com/Nobuna/Cicle/blob/main/docs/index.html">功能图文说明</button>' +
+          '</div>' +
+          '<div class="about-foot"><span class="about-foot-copy">© 2026 KEVIN · Windows x64</span>' +
+            '<div style="display:flex;gap:8px">' +
+              '<button type="button" class="btn btn-ghost" data-dlg-cancel>关闭</button>' +
+              '<button type="button" class="btn btn-primary" data-about="update">检查更新</button>' +
+            '</div>' +
           '</div>' +
         '</div>';
     } else if (dlgType === 'scan-games') {
@@ -2758,10 +2794,10 @@
     if (btn) { btn.disabled = true; btn.textContent = '检查中…'; }
     try {
       const r = await window.cicle.checkUpdate(!!manual);
-      updateInfo = r || { ok: false, current: '1.0.0' };
+      updateInfo = r || { ok: false, current: appVersion };
       if (manual || (updateInfo.ok && updateInfo.hasUpdate)) openDlg('update');
     } catch (e) {
-      updateInfo = { ok: false, current: '1.0.0', reason: '检查失败' };
+      updateInfo = { ok: false, current: appVersion, reason: '检查失败' };
       if (manual) openDlg('update');
     } finally {
       updateChecking = false;
@@ -3819,6 +3855,10 @@
         closeDlg();
         return;
       }
+      const aboutAct = e.target.closest && e.target.closest('[data-about]');
+      if (aboutAct && aboutAct.dataset.about === 'update') { checkUpdate(true); return; }
+      const aboutUrl = e.target.closest && e.target.closest('[data-about-url]');
+      if (aboutUrl && window.cicle.openExternal) { window.cicle.openExternal(aboutUrl.dataset.aboutUrl); return; }
     });
     $('#dlg').addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.id === 'fIgdbQuery') {
@@ -4163,6 +4203,7 @@
         showToast(state.dynamicBg ? '已开启：选中游戏时背景跟随其封面' : '已关闭动态背景');
         return;
       }
+      if (action === 'about') { setSettings(false); refreshAppVersion().then(() => openDlg('about')); return; }
       if (action === 'update-check') { setSettings(false); checkUpdate(true); return; }
       if (action === 'path-check') { setSettings(false); runPathCheck(); return; }
       if (action === 'data-export') { setSettings(false); exportLibrary(); return; }
@@ -4404,6 +4445,7 @@
   }
   applyTheme();
   render();
+  refreshAppVersion();
   // 启动后静默检查一次更新：网络失败或未配置仓库时不打扰，只有发现新版本才弹窗
   if (DESKTOP) setTimeout(() => checkUpdate(false), 1500);
 })();
